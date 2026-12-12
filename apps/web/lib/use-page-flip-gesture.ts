@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { PageFlipDirection } from '@/components/PageFlip';
 
-export const MUSHAF_FLIP_DURATION_MS = 420;
+export const MUSHAF_FLIP_DURATION_MS = 330;
 
 export function flipDirectionForDelta(delta: number): PageFlipDirection {
   return delta > 0 ? 'rtl' : 'ltr';
@@ -98,7 +98,7 @@ export function useBookPageFlip<TSnap extends { page: number }>(
       if (timeoutRef.current !== null) clearTimeout(timeoutRef.current);
       timeoutRef.current = setTimeout(
         () => finishFlip(id),
-        MUSHAF_FLIP_DURATION_MS + 200,
+        MUSHAF_FLIP_DURATION_MS + 140,
       );
     },
     [finishFlip],

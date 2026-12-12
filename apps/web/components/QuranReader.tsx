@@ -658,7 +658,7 @@ function useReaderPageFlip(opts: {
   const scheduleFlipFinish = useCallback(
     (id: number) => {
       if (flipTimeoutRef.current !== null) clearTimeout(flipTimeoutRef.current);
-      flipTimeoutRef.current = setTimeout(() => finishFlip(id), FLIP_DURATION_MS + 200);
+      flipTimeoutRef.current = setTimeout(() => finishFlip(id), FLIP_DURATION_MS + 140);
     },
     [finishFlip],
   );

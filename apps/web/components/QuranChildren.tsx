@@ -34,6 +34,8 @@ import {
   loadV2Index,
   loadV2Page,
   loadV2PageGlyphs,
+  peekV2Page,
+  peekV2PageGlyphs,
   v2PageAyahs,
   v2PageIndexForAyah,
   v2SurahPageRange,
@@ -563,11 +565,20 @@ function ChildrenStudy({
   const pageNumber =
     pageOverride ?? pageOfAyah(studyAyah) ?? firstPageNum ?? 1;
 
-  const [v2Page, setV2Page] = useState<V2Page | null | undefined>(undefined);
-  const [v2Glyphs, setV2Glyphs] = useState<V2PageGlyphs | null | undefined>(
-    undefined,
+  const [v2Page, setV2Page] = useState<V2Page | null | undefined>(() =>
+    peekV2Page(pageNumber),
+  );
+  const [v2Glyphs, setV2Glyphs] = useState<V2PageGlyphs | null | undefined>(() =>
+    peekV2PageGlyphs(pageNumber),
   );
   useEffect(() => {
+    const cachedP = peekV2Page(pageNumber);
+    const cachedG = peekV2PageGlyphs(pageNumber);
+    if (cachedP && cachedG) {
+      setV2Page(cachedP);
+      setV2Glyphs(cachedG);
+      return;
+    }
     let cancelled = false;
     Promise.all([loadV2Page(pageNumber), loadV2PageGlyphs(pageNumber)]).then(
       ([page, glyphs]) => {

@@ -214,6 +214,7 @@ export function QuranMushafV2Page({
   const [width, setWidth] = useState<'narrow' | 'standard' | 'wide'>('standard');
   const [jumpValue, setJumpValue] = useState('');
   const [failedHeaders, setFailedHeaders] = useState<ReadonlySet<number>>(new Set());
+  const [basmalaSvgFailed, setBasmalaSvgFailed] = useState(false);
 
   // ── Tarteel-parity step 1a (agent-2 PR): Mihrab-style per-line
   // space solving. The documented defect (globals.css, above
@@ -447,11 +448,6 @@ export function QuranMushafV2Page({
                 );
               }
               if (line.kind === 'basmala') {
-                // Step 1a: the Basmala renders as the fixed Uthmani
-                // constant in the dedicated QCF BSML calligraphy
-                // font (see lib/quran-basmala.ts) — no longer the
-                // locale string in a text font. The `bismillah`
-                // prop stays as the accessible name.
                 return (
                   <p
                     key={li}
@@ -460,7 +456,16 @@ export function QuranMushafV2Page({
                     dir="rtl"
                     aria-label={bismillah}
                   >
-                    {BASMALA_QCF_TEXT}
+                    {!basmalaSvgFailed ? (
+                      <img
+                        className="mushaf-bismillah-svg"
+                        src="/quran/surah-headers/basmalah.svg"
+                        alt={bismillah}
+                        onError={() => setBasmalaSvgFailed(true)}
+                      />
+                    ) : (
+                      BASMALA_QCF_TEXT
+                    )}
                   </p>
                 );
               }

@@ -184,6 +184,11 @@ export function v2PageGlyphsUrl(page: number): string {
 }
 
 const glyphPromises = new Map<number, Promise<V2PageGlyphs | null>>();
+const resolvedGlyphs = new Map<number, V2PageGlyphs>();
+
+export function peekV2PageGlyphs(page: number): V2PageGlyphs | undefined {
+  return resolvedGlyphs.get(page);
+}
 
 /** One page's QUL-id → glyph-string map, or null when the file is
     missing or unreadable (the caller then renders Tanzil text — the
@@ -201,6 +206,7 @@ export function loadV2PageGlyphs(page: number): Promise<V2PageGlyphs | null> {
       if (!obj) return null;
       const map = new Map<number, string>();
       for (const [k, v] of Object.entries(obj)) map.set(Number(k), v);
+      resolvedGlyphs.set(page, map);
       return map as V2PageGlyphs;
     })
     .catch(() => null);
@@ -209,6 +215,11 @@ export function loadV2PageGlyphs(page: number): Promise<V2PageGlyphs | null> {
 }
 
 let indexPromise: Promise<V2MushafIndex | null> | null = null;
+let resolvedIndex: V2MushafIndex | undefined;
+
+export function peekV2Index(): V2MushafIndex | undefined {
+  return resolvedIndex;
+}
 
 /** The V2 index (ayah → page map + rub/sajda lists), or null on
     failure. Fetched once (promise-cached) from the public static file,
@@ -224,6 +235,10 @@ export function loadV2Index(): Promise<V2MushafIndex | null> {
       .then((res) => {
         if (!res.ok) return null;
         return res.json() as Promise<V2MushafIndex>;
+      })
+      .then((idx) => {
+        if (idx) resolvedIndex = idx;
+        return idx;
       })
       .catch(() => null);
   }
@@ -249,6 +264,11 @@ export function loadMushafV2(): Promise<V2MushafData | null> {
 }
 
 const pagePromises = new Map<number, Promise<V2Page | null>>();
+const resolvedPages = new Map<number, V2Page>();
+
+export function peekV2Page(page: number): V2Page | undefined {
+  return resolvedPages.get(page);
+}
 
 /** One V2 page (1-based), or null when the data failed / is out of range.
     Fetched once per page (promise-cached) from its per-page chunk
@@ -273,10 +293,15 @@ export async function loadV2Page(
     })
     .catch(() => null)
     .then(async (chunk) => {
-      if (chunk) return chunk;
+      if (chunk) {
+        resolvedPages.set(page, chunk);
+        return chunk;
+      }
       const data = await loadMushafV2();
       if (!data || page < 1 || page > data.pages.length) return null;
-      return data.pages[page - 1];
+      const p = data.pages[page - 1];
+      resolvedPages.set(page, p);
+      return p;
     });
   pagePromises.set(page, promise);
   return promise;
