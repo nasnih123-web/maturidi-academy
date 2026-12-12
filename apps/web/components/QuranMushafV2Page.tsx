@@ -247,7 +247,7 @@ export function QuranMushafV2Page({
     const root = linesRef.current;
     if (!root) return;
     let cancelled = false;
-    const MAX_ADDED_SPACE_EM = 0.45;
+    const MAX_ADDED_SPACE_EM = 0.85;
     const solve = () => {
       if (cancelled) return;
       const els = root.querySelectorAll<HTMLElement>('[data-v2-textline]');
@@ -259,7 +259,7 @@ export function QuranMushafV2Page({
         fontPx: number;
         centered: boolean;
       }[] = [];
-      let measure = 0;
+      let maxNatural = 0;
       els.forEach((el) => {
         const li = Number(el.dataset.v2Textline);
         const line = expansion.lines[li];
@@ -275,8 +275,9 @@ export function QuranMushafV2Page({
           fontPx: parseFloat(getComputedStyle(el).fontSize) || 0,
           centered: line.centered,
         });
-        if (natural > measure) measure = natural;
+        if (natural > maxNatural) maxNatural = natural;
       });
+      const measure = Math.max(root.clientWidth, maxNatural);
       if (!measure) return;
       const next = new Map<number, number | 'center'>();
       for (const it of items) {

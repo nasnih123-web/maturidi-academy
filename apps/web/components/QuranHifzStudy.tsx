@@ -1377,13 +1377,20 @@ export function QuranHifzStudy({
           : 'fa.makarem',
     ];
   }, [translationEditions, defaultTranslation, locale]);
+  const translationsByKeyRef = useRef(translationsByKey);
+  useEffect(() => {
+    translationsByKeyRef.current = translationsByKey;
+  });
   useEffect(() => {
     if (displayMode !== 'translation') return;
     if (activeTranslationEditions.length === 0) return;
     const missing = activeTranslationEditions.filter(
-      (ed) => translationsByKey[`${surah}:${ed}`] === undefined,
+      (ed) => translationsByKeyRef.current[`${surah}:${ed}`] === undefined,
     );
-    if (missing.length === 0) return;
+    if (missing.length === 0) {
+      setTrLoading(false);
+      return;
+    }
     let cancelled = false;
     setTrLoading(true);
     setTrFailed(false);
@@ -1409,7 +1416,7 @@ export function QuranHifzStudy({
     return () => {
       cancelled = true;
     };
-  }, [displayMode, surah, activeTranslationEditions, translationsByKey]);
+  }, [displayMode, surah, activeTranslationEditions]);
 
   // Pending «« cross-surah advance (whole Quran): after the
   // button navigates to the next surah's first ayah, the words of

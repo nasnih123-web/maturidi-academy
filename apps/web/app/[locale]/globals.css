@@ -5166,7 +5166,18 @@ button.mushaf-dk-word:focus-visible { outline: 2px solid #8a6d1b; outline-offset
     5px 0 0 -1px #b69b5e;
 }
 
-@media (max-width: 1279px) {
+/* Keep open two-page Mushaf side-by-side down to 960px (laptops/desktops) */
+@media (min-width: 960px) {
+  .mushaf-book-spread .quran-reading-spread {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 2px;
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 959px) {
   .mushaf-book-spread {
     padding: 0;
     background: transparent;
@@ -5224,6 +5235,20 @@ button.mushaf-dk-word:focus-visible { outline: 2px solid #8a6d1b; outline-offset
 /* Ensure container-query Mushaf pages always fill their card/spread track */
 .mushaf-page {
   width: 100%;
+}
+
+.mushaf-v2-line {
+  font-size: calc(3.45cqw * var(--mushaf-v2-scale, 1));
+  line-height: 1.95;
+}
+
+/* Keep bottom page controls clear of floating mini-player (Public) and tabbar (Children) */
+@media (min-width: 769px) {
+  .quran-reader { padding-bottom: calc(88px + 3.5rem); }
+}
+
+.quran-children {
+  padding-bottom: 128px;
 }
 
 .page-flip-to,
