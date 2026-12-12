@@ -573,6 +573,7 @@ type ReaderFlipSnap = {
   pageRenderer: 'standard' | 'digital-khatt' | 'digital-khatt-indopak' | 'qpc-v4';
   hideText: boolean;
   hideMeta: boolean;
+  facing?: Omit<ReaderFlipSnap, 'facing'> | null;
 };
 
 type ReaderFlip = {
@@ -595,6 +596,7 @@ type ReaderFlipHandlers = {
 
 function useReaderPageFlip(opts: {
   page: number | null;
+  step?: number;
   view: string;
   enabled: boolean;
   snapshot: ReaderFlipSnap | null;
@@ -605,6 +607,7 @@ function useReaderPageFlip(opts: {
   handlers: ReaderFlipHandlers;
   onTransitionEnd: () => void;
 } {
+  const step = opts.step ?? 1;
   const [flip, setFlip] = useState<ReaderFlip | null>(null);
   const flipRef = useRef<ReaderFlip | null>(null);
   const flipIdRef = useRef(0);
@@ -626,6 +629,7 @@ function useReaderPageFlip(opts: {
   const commitRef = useRef(opts.onCommit);
   const canTurnRef = useRef(opts.canTurn);
   const pageRef = useRef(opts.page);
+  const stepRef = useRef(step);
   useEffect(() => {
     flipRef.current = flip;
   }, [flip]);
@@ -633,6 +637,7 @@ function useReaderPageFlip(opts: {
     commitRef.current = opts.onCommit;
     canTurnRef.current = opts.canTurn;
     pageRef.current = opts.page;
+    stepRef.current = step;
   });
 
   const finishFlip = useCallback((id: number) => {
@@ -646,7 +651,7 @@ function useReaderPageFlip(opts: {
     flipPendingCommitRef.current = 0;
     setFlip(null);
     if (pending !== 0) {
-      flipSuppressRef.current = (pageRef.current ?? 0) + pending;
+      flipSuppressRef.current = (pageRef.current ?? 0) + pending * stepRef.current;
       commitRef.current(pending);
     }
   }, []);
@@ -658,14 +663,14 @@ function useReaderPageFlip(opts: {
     [finishFlip],
   );
 
-  // Button flip: when the page identity moves by one, turn the leaf
-  // from the frozen previous page to the live new one.
+  // Button flip: when the page identity moves by one step, turn the leaf
+  // from the frozen previous page (or spread) to the live new one.
   useEffect(() => {
     if (!opts.enabled || opts.page === null) return;
     const prev = flipSnapRef.current;
     if (!prev || prev.page === opts.page || prev.view !== opts.view) return;
     const delta = opts.page - prev.page;
-    if (Math.abs(delta) !== 1 || prefersReducedMotion()) return;
+    if (Math.abs(delta) !== step || prefersReducedMotion()) return;
     if (flipSuppressRef.current === opts.page) {
       flipSuppressRef.current = null;
       return;
@@ -675,7 +680,7 @@ function useReaderPageFlip(opts: {
       id,
       from: prev,
       toSnap: undefined,
-      direction: flipDirectionForDelta(delta as 1 | -1),
+      direction: flipDirectionForDelta(delta > 0 ? 1 : -1),
       progress: 0,
       animated: true,
     });
@@ -686,7 +691,7 @@ function useReaderPageFlip(opts: {
         scheduleFlipFinish(id);
       }),
     );
-  }, [opts.page, opts.view, opts.enabled, scheduleFlipFinish]);
+  }, [opts.page, opts.view, opts.enabled, step, scheduleFlipFinish]);
 
   // Keep the frozen snapshot of the page on screen. Declared after
   // the trigger effect so it reads the old snapshot first (effects
@@ -813,9 +818,10 @@ function ReaderPageFlipZone(props: {
   renderFrom: (snap: ReaderFlipSnap) => ReactNode;
   onTransitionEnd: () => void;
   handlers: ReaderFlipHandlers;
+  sceneClassName?: string;
   children: ReactNode;
 }) {
-  const { flip, renderFrom, onTransitionEnd, handlers, children } = props;
+  const { flip, renderFrom, onTransitionEnd, handlers, sceneClassName = 'page-flip-scene--fit', children } = props;
   return (
     <div className="page-flip-wrap" {...handlers}>
       {flip ? (
@@ -832,8 +838,8 @@ function ReaderPageFlipZone(props: {
           progress={flip.progress}
           animated={flip.animated}
           onTransitionEnd={onTransitionEnd}
-          paper="#f7f1dd"
-          className="page-flip-scene--fit"
+          paper="#faf4e4"
+          className={sceneClassName}
         />
       ) : (
         children
@@ -1956,6 +1962,13 @@ function QuranUmumReader({
   }, []);
   const spreadOn = spreadOverride ?? spreadWide;
   const pageStep = spreadOn ? 2 : 1;
+  // Keep open-book two-page spread anchored on natural Madani odd-even
+  // pairs ([1, 2], [3, 4], ...) so Al-Fatiha and Al-Baqarah open facing.
+  useEffect(() => {
+    if (readingOpen && spreadOn && readingPage !== null && readingPage % 2 === 0) {
+      setReadingPage(readingPage - 1);
+    }
+  }, [readingOpen, spreadOn, readingPage]);
   const facingPage =
     spreadOn && readingPage !== null && readingPage < RANGE_COUNTS.page
       ? readingPage + 1
@@ -2283,6 +2296,7 @@ function QuranUmumReader({
       juz={readingMeta.juz}
       hizb={readingHizb}
       headerSurah={readingSurahName}
+      spreadSide={spreadOn && facingPage !== null ? 'right' : 'single'}
       {...sharedReadingPageProps}
     />
   ) : null;
@@ -2295,6 +2309,7 @@ function QuranUmumReader({
         juz={facingMeta.juz}
         hizb={facingHizb}
         headerSurah={facingSurahName}
+        spreadSide="left"
         {...sharedReadingPageProps}
       />
     ) : null;
@@ -2431,33 +2446,50 @@ function QuranUmumReader({
   // exactLines null) — there the SVG is the only content, so it
   // keeps svgPage.
   const renderReaderFlipPage = useCallback(
-    (snap: ReaderFlipSnap) => (
-      <QuranMushafPage
-        groups={snap.groups}
-        exactLines={snap.exactLines}
-        pageNumber={snap.page}
-        juz={snap.juz}
-        hizb={snap.hizb}
-        headerSurah={snap.headerSurah}
-        headerSurahTemplate={labels.mushafHeaderSurah}
-        pageCurrent={labels.pageCurrent}
-        juzCurrent={labels.juzCurrent}
-        hizbCurrent={labels.hizbCurrent}
-        bismillah={labels.bismillah}
-        scriptClass={scriptClass}
-        playingKey={snap.playingKey}
-        highlightKey={snap.highlightKey}
-        hideText={snap.hideText}
-        hideMeta={snap.hideMeta}
-        onPlayAyah={() => {}}
-        svgPage={snap.groups.length === 0 && snap.exactLines === null}
-        pageRenderer="standard"
-        mushafKey={mushafKey}
-        resolveSurahName={surahNameAr}
-        svgFallbackNote={labels.svgFallbackNote}
-        svgUnavailableNote={labels.svgUnavailableNote}
-      />
-    ),
+    (snap: ReaderFlipSnap) => {
+      const renderOne = (
+        s: Omit<ReaderFlipSnap, 'facing'>,
+        side: 'single' | 'right' | 'left',
+      ) => (
+        <QuranMushafPage
+          groups={s.groups}
+          exactLines={s.exactLines}
+          pageNumber={s.page}
+          juz={s.juz}
+          hizb={s.hizb}
+          headerSurah={s.headerSurah}
+          headerSurahTemplate={labels.mushafHeaderSurah}
+          pageCurrent={labels.pageCurrent}
+          juzCurrent={labels.juzCurrent}
+          hizbCurrent={labels.hizbCurrent}
+          bismillah={labels.bismillah}
+          scriptClass={scriptClass}
+          playingKey={s.playingKey}
+          highlightKey={s.highlightKey}
+          hideText={s.hideText}
+          hideMeta={s.hideMeta}
+          spreadSide={side}
+          onPlayAyah={() => {}}
+          svgPage={s.groups.length === 0 && s.exactLines === null}
+          pageRenderer="standard"
+          mushafKey={mushafKey}
+          resolveSurahName={surahNameAr}
+          svgFallbackNote={labels.svgFallbackNote}
+          svgUnavailableNote={labels.svgUnavailableNote}
+        />
+      );
+      if (snap.facing) {
+        return (
+          <div className="mushaf-book-spread" lang="ar" dir="rtl">
+            <div className="quran-reading-spread">
+              {renderOne(snap, 'right')}
+              {renderOne(snap.facing, 'left')}
+            </div>
+          </div>
+        );
+      }
+      return renderOne(snap, 'single');
+    },
     [labels, scriptClass, mushafKey, surahNameAr],
   );
 
@@ -2507,7 +2539,7 @@ function QuranUmumReader({
     };
   })();
 
-  // The overlay page's display props, for its flip snapshot.
+  // The overlay page's display props, for its flip snapshot (including facing page when spread is on).
   const overlaySnap: ReaderFlipSnap | null =
     readingOpen && readingPage !== null && readingGroups
       ? {
@@ -2523,6 +2555,23 @@ function QuranUmumReader({
           pageRenderer,
           hideText,
           hideMeta: true,
+          facing:
+            spreadOn && facingPage !== null && facingGroups
+              ? {
+                  page: facingPage,
+                  view: 'overlay',
+                  groups: facingGroups,
+                  exactLines: facingLines,
+                  juz: facingMeta.juz,
+                  hizb: facingHizb,
+                  headerSurah: facingSurahName,
+                  highlightKey: mushafKey === DEFAULT_SVG_MUSHAF ? playingKey : svgSelectedKey,
+                  playingKey,
+                  pageRenderer,
+                  hideText,
+                  hideMeta: true,
+                }
+              : null,
         }
       : null;
 
@@ -2594,17 +2643,18 @@ function QuranUmumReader({
   });
   const overlayFlip = useReaderPageFlip({
     page: readingPage,
+    step: pageStep,
     view: 'overlay',
-    enabled: readingOpen && !spreadOn,
+    enabled: readingOpen,
     snapshot: overlaySnap,
     onCommit: (delta) => {
       if (readingPage === null) return;
-      setReadingPage(Math.min(RANGE_COUNTS.page, Math.max(1, readingPage + delta)));
+      setReadingPage(Math.min(RANGE_COUNTS.page, Math.max(1, readingPage + delta * pageStep)));
     },
     canTurn: (delta) =>
       readingPage !== null &&
-      readingPage + delta >= 1 &&
-      readingPage + delta <= RANGE_COUNTS.page,
+      readingPage + delta * pageStep >= 1 &&
+      readingPage + delta * pageStep <= RANGE_COUNTS.page,
   });
   const inlineZoneProps = {
     flip: inlineFlip.flip,
@@ -4323,7 +4373,10 @@ function QuranUmumReader({
                       readingPage !== null &&
                       setReadingPage(Math.min(RANGE_COUNTS.page, readingPage + pageStep))
                     }
-                    disabled={readingPage === null || readingPage >= RANGE_COUNTS.page}
+                    disabled={
+                      readingPage === null ||
+                      readingPage >= RANGE_COUNTS.page - (spreadOn && readingPage % 2 === 1 ? 1 : 0)
+                    }
                     aria-label={labels.nextPage}
                   >
                     {labels.nextPage}
@@ -4337,10 +4390,17 @@ function QuranUmumReader({
                   <div className="quran-reading-body">
                     <div className="quran-reading-main">
                       {facingPageElement ? (
-                        <div className="quran-reading-spread">
-                          {readingPageElement}
-                          {facingPageElement}
-                        </div>
+                        <ReaderPageFlipZone
+                          {...overlayZoneProps}
+                          sceneClassName="page-flip-scene--spread"
+                        >
+                          <div className="mushaf-book-spread" lang="ar" dir="rtl">
+                            <div className="quran-reading-spread">
+                              {readingPageElement}
+                              {facingPageElement}
+                            </div>
+                          </div>
+                        </ReaderPageFlipZone>
                       ) : (
                         <ReaderPageFlipZone {...overlayZoneProps}>
                           {readingPageElement}

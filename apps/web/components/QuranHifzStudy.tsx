@@ -190,6 +190,8 @@ import {
   prefersReducedMotion,
   type PageFlipDirection,
 } from './PageFlip';
+import { MushafBookFrame } from './MushafBookFrame';
+import { preloadMushafNeighbors } from '@/lib/quran-mushaf-decor';
 import { encodeWav } from '@/lib/hifz-wav';
 import type {
   LineWordSlot,
@@ -3523,6 +3525,12 @@ if (eyeHidden && !revealedWords.has(eyeKey)) {
     );
   }, [activePageIndex, displayMode, pageSectionReady, scheduleFlipFinish]);
 
+  useEffect(() => {
+    if (displayMode === 'mushaf' && activePageIndex !== null && usedV2) {
+      preloadMushafNeighbors(activePageIndex + 1, 'v4');
+    }
+  }, [displayMode, activePageIndex, usedV2]);
+
   // Keep the frozen snapshot of the page on screen: the flip's
   // outgoing leaf renders from this, never from live state.
   // Declared after the trigger effect so it reads the old snapshot
@@ -4102,17 +4110,38 @@ if (eyeHidden && !revealedWords.has(eyeKey)) {
         >
           {flip ? (
             <PageFlip
-              from={renderPageSection(flip.from.pIdx, flip.from.lines, 'flip-from')}
+              from={
+                <MushafBookFrame
+                  pageNumber={flip.from.pIdx + 1}
+                  variant="hifz"
+                  showHeadFoot={false}
+                >
+                  {renderPageSection(flip.from.pIdx, flip.from.lines, 'flip-from')}
+                </MushafBookFrame>
+              }
               to={
-                flip.toSnap === undefined
-                  ? renderPageSection(activePageIndex ?? 0, renderLines, 'mushaf')
-                  : flip.toSnap === null
-                    ? null
-                    : renderPageSection(flip.toSnap.pIdx, flip.toSnap.lines, 'flip-to')
+                flip.toSnap === undefined ? (
+                  <MushafBookFrame
+                    pageNumber={(activePageIndex ?? 0) + 1}
+                    variant="hifz"
+                    showHeadFoot={false}
+                  >
+                    {renderPageSection(activePageIndex ?? 0, renderLines, 'mushaf')}
+                  </MushafBookFrame>
+                ) : flip.toSnap === null ? null : (
+                  <MushafBookFrame
+                    pageNumber={flip.toSnap.pIdx + 1}
+                    variant="hifz"
+                    showHeadFoot={false}
+                  >
+                    {renderPageSection(flip.toSnap.pIdx, flip.toSnap.lines, 'flip-to')}
+                  </MushafBookFrame>
+                )
               }
               direction={flip.direction}
               progress={flip.progress}
               animated={flip.animated}
+              paper="#faf4e4"
               onTransitionEnd={onFlipTransitionEnd}
             />
           ) : (
@@ -4147,8 +4176,15 @@ if (eyeHidden && !revealedWords.has(eyeKey)) {
                 )}
               {pageReady &&
                 textsReady &&
-                (!usedV2 || (v4Glyphs !== undefined && v4FontReady)) &&
-                renderPageSection(activePageIndex ?? 0, renderLines, 'mushaf')}
+                (!usedV2 || (v4Glyphs !== undefined && v4FontReady)) && (
+                  <MushafBookFrame
+                    pageNumber={(activePageIndex ?? 0) + 1}
+                    variant="hifz"
+                    showHeadFoot={false}
+                  >
+                    {renderPageSection(activePageIndex ?? 0, renderLines, 'mushaf')}
+                  </MushafBookFrame>
+                )}
             </>
           )}
         </div>

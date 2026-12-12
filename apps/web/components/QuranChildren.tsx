@@ -16,6 +16,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { QuranMushafV2Page } from './QuranMushafV2Page';
+import { PageFlip } from './PageFlip';
+import { useBookPageFlip } from '@/lib/use-page-flip-gesture';
 import { QuranSheetShell } from './QuranPickerSheet';
 import {
   QuranChildrenDashboard,
@@ -567,14 +569,13 @@ function ChildrenStudy({
   );
   useEffect(() => {
     let cancelled = false;
-    setV2Page(undefined);
-    setV2Glyphs(undefined);
-    loadV2Page(pageNumber).then((page) => {
-      if (!cancelled) setV2Page(page);
-    });
-    loadV2PageGlyphs(pageNumber).then((glyphs) => {
-      if (!cancelled) setV2Glyphs(glyphs);
-    });
+    Promise.all([loadV2Page(pageNumber), loadV2PageGlyphs(pageNumber)]).then(
+      ([page, glyphs]) => {
+        if (cancelled) return;
+        setV2Page(page);
+        setV2Glyphs(glyphs);
+      },
+    );
     return () => {
       cancelled = true;
     };
@@ -641,6 +642,40 @@ function ChildrenStudy({
     },
     [firstPageNum, lastPageNum, pageOfAyah, studyAyah],
   );
+
+  type ChildFlipSnap = {
+    page: number;
+    v2Page: V2Page;
+    expansion: V2Expansion;
+    wordViews: MushafWordViews;
+  };
+  const childSnap: ChildFlipSnap | null = useMemo(
+    () =>
+      v2Expansion?.ok && v2Page
+        ? {
+            page: v2Page.n,
+            v2Page,
+            expansion: v2Expansion,
+            wordViews,
+          }
+        : null,
+    [v2Expansion, v2Page, wordViews],
+  );
+  const canTurnChild = useCallback(
+    (delta: 1 | -1) =>
+      firstPageNum !== null &&
+      lastPageNum !== null &&
+      pageNumber + delta >= firstPageNum &&
+      pageNumber + delta <= lastPageNum,
+    [firstPageNum, lastPageNum, pageNumber],
+  );
+  const childFlip = useBookPageFlip({
+    page: v2Page ? v2Page.n : null,
+    enabled: Boolean(childSnap),
+    snapshot: childSnap,
+    onCommit: gotoPage,
+    canTurn: canTurnChild,
+  });
 
   const playFrom = useCallback(
     (ayah: number) => {
@@ -803,23 +838,84 @@ function ChildrenStudy({
 
       <div className="quran-children-mushaf">
         {v2Expansion?.ok && v2Page ? (
-          <QuranMushafV2Page
-            page={v2Page}
-            expansion={v2Expansion}
-            bismillah={bismillah}
-            pageCurrent={labels.pageLabel}
-            wordViews={wordViews}
-            onSelectWord={(key) => {
-              const parts = key.split(':');
-              const ayah = Number(parts[1]);
-              if (Number.isInteger(ayah) && ayah >= 1 && ayah <= ayahCount) {
-                playFrom(ayah);
-              }
-            }}
-            linesClickable={false}
-            showNav={false}
-            hideMeta
-          />
+          <div className="page-flip-wrap" {...childFlip.handlers}>
+            {childFlip.flip ? (
+              <PageFlip
+                from={
+                  <QuranMushafV2Page
+                    page={childFlip.flip.from.v2Page}
+                    expansion={childFlip.flip.from.expansion}
+                    bismillah={bismillah}
+                    pageCurrent={labels.pageLabel}
+                    wordViews={childFlip.flip.from.wordViews}
+                    linesClickable={false}
+                    showNav={false}
+                    hideMeta
+                    bookVariant="children"
+                  />
+                }
+                to={
+                  childFlip.flip.toSnap === undefined ? (
+                    <QuranMushafV2Page
+                      page={v2Page}
+                      expansion={v2Expansion}
+                      bismillah={bismillah}
+                      pageCurrent={labels.pageLabel}
+                      wordViews={wordViews}
+                      onSelectWord={(key) => {
+                        const parts = key.split(':');
+                        const ayah = Number(parts[1]);
+                        if (Number.isInteger(ayah) && ayah >= 1 && ayah <= ayahCount) {
+                          playFrom(ayah);
+                        }
+                      }}
+                      linesClickable={false}
+                      showNav={false}
+                      hideMeta
+                      bookVariant="children"
+                    />
+                  ) : childFlip.flip.toSnap === null ? null : (
+                    <QuranMushafV2Page
+                      page={childFlip.flip.toSnap.v2Page}
+                      expansion={childFlip.flip.toSnap.expansion}
+                      bismillah={bismillah}
+                      pageCurrent={labels.pageLabel}
+                      wordViews={childFlip.flip.toSnap.wordViews}
+                      linesClickable={false}
+                      showNav={false}
+                      hideMeta
+                      bookVariant="children"
+                    />
+                  )
+                }
+                direction={childFlip.flip.direction}
+                progress={childFlip.flip.progress}
+                animated={childFlip.flip.animated}
+                paper="#faf4e4"
+                className="page-flip-scene--fit"
+                onTransitionEnd={childFlip.onTransitionEnd}
+              />
+            ) : (
+              <QuranMushafV2Page
+                page={v2Page}
+                expansion={v2Expansion}
+                bismillah={bismillah}
+                pageCurrent={labels.pageLabel}
+                wordViews={wordViews}
+                onSelectWord={(key) => {
+                  const parts = key.split(':');
+                  const ayah = Number(parts[1]);
+                  if (Number.isInteger(ayah) && ayah >= 1 && ayah <= ayahCount) {
+                    playFrom(ayah);
+                  }
+                }}
+                linesClickable={false}
+                showNav={false}
+                hideMeta
+                bookVariant="children"
+              />
+            )}
+          </div>
         ) : (
           <div className="quran-children-fallback" role="note">
             {v2Page === undefined || v2Index === undefined ? (
