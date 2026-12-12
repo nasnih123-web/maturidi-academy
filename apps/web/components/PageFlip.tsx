@@ -85,7 +85,12 @@ export function PageFlip({
   return (
     <div
       className={`page-flip-scene${className ? ` ${className}` : ''}`}
-      style={{ '--page-flip-paper': paper } as React.CSSProperties}
+      style={
+        {
+          '--page-flip-paper': paper,
+          '--page-flip-progress': String(Math.max(0, Math.min(1, progress))),
+        } as React.CSSProperties
+      }
     >
       <div className="page-flip-to">{to}</div>
       <div
@@ -103,8 +108,13 @@ export function PageFlip({
         }}
         onTransitionEnd={onTransitionEnd}
       >
-        <div className="page-flip-face page-flip-face--front">{from}</div>
-        <div className="page-flip-face page-flip-face--back" aria-hidden="true" />
+        <div className="page-flip-face page-flip-face--front">
+          {from}
+          <span className="page-flip-fold-sheen" aria-hidden="true" />
+        </div>
+        <div className="page-flip-face page-flip-face--back" aria-hidden="true">
+          <span className="page-flip-back-watermark" />
+        </div>
       </div>
     </div>
   );
