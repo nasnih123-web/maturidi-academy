@@ -69,6 +69,8 @@ import {
 } from '@/lib/quran-mushaf-font';
 import { toArabicIndic } from '@/lib/quran-print-lines';
 import { colorizeTajweedWord } from '@/lib/quran-tajweed';
+import { preloadMushafNeighbors } from '@/lib/quran-mushaf-decor';
+import { MushafBookFrame, type MushafSpreadSide } from './MushafBookFrame';
 import type { MushafV2NavLabels } from './QuranMushafV2Page';
 
 const useIsoLayoutEffect =
@@ -144,6 +146,8 @@ export function QuranMushafDKPage({
   onNavigate,
   showNav = true,
   hideMeta = false,
+  spreadSide = 'single',
+  bookVariant = 'default',
   navLabels,
 }: {
   page: DKPage;
@@ -168,6 +172,8 @@ export function QuranMushafDKPage({
   onNavigate?: (pageNumber: number) => void;
   showNav?: boolean;
   hideMeta?: boolean;
+  spreadSide?: MushafSpreadSide;
+  bookVariant?: 'default' | 'hifz' | 'children';
   navLabels?: Partial<MushafV2NavLabels>;
 }) {
   const labels: MushafV2NavLabels = { ...DEFAULT_NAV_LABELS, ...navLabels };
@@ -291,13 +297,29 @@ export function QuranMushafDKPage({
     }
   };
 
+  useEffect(() => {
+    preloadMushafNeighbors(page.n, 'dk', {
+      spread: spreadSide !== 'single',
+      dkVariant: variant,
+      maxPage: pageCount,
+    });
+  }, [page.n, variant, spreadSide, pageCount]);
+
   return (
     <div
       className={`mushaf-page mushaf-dk mushaf-dk--w-${width}${isIndoPak ? ' mushaf-dk--indopak' : ''}${hideText ? ' mushaf-dk--hide-text' : ''}`}
       style={{ '--mushaf-dk-scale': String(scale) } as CSSProperties}
     >
-      {hideMeta ? null : <p className="mushaf-page-meta">{meta}</p>}
-      <div className="mushaf-frame mushaf-dk-frame">
+      <MushafBookFrame
+        pageNumber={page.n}
+        surahTitle={headerSurah}
+        juz={page.juz}
+        hizb={page.hizb}
+        spreadSide={spreadSide}
+        variant={bookVariant}
+        showHeadFoot={!hideMeta || true}
+      >
+        <div className={`mushaf-frame mushaf-dk-frame${page.n <= 2 ? ' mushaf-v2-frame--opening' : ''}`}>
         {!fontSettled ? (
           <div aria-busy="true" aria-label={meta}>
             {page.lines.map((line, i) => (
@@ -311,16 +333,27 @@ export function QuranMushafDKPage({
             {page.lines.map((line, li) => {
               if (line.t === 'h') {
                 const padded = String(line.s).padStart(3, '0');
-                if (line.s !== 1 && !failedHeaders.has(line.s)) {
+                if (line.s === 1) {
                   return (
-                    <div key={li} className="mushaf-v2-surah-header">
-                      <img
-                        src={`/quran/surah-headers/surah-${padded}.svg`}
-                        alt={line.x}
-                        onError={() =>
-                          setFailedHeaders((prev) => new Set(prev).add(line.s))
-                        }
-                      />
+                    <div key={li} className="mushaf-v2-surah-header mushaf-v2-surah-header--framed">
+                      <span className="mushaf-surah-frame">
+                        <span className="mushaf-surah-frame-name">سُورَةُ الْفَاتِحَةِ</span>
+                      </span>
+                    </div>
+                  );
+                }
+                if (!failedHeaders.has(line.s)) {
+                  return (
+                    <div key={li} className="mushaf-v2-surah-header mushaf-v2-surah-header--framed">
+                      <span className="mushaf-surah-frame">
+                        <img
+                          src={`/quran/surah-headers/surah-${padded}.svg`}
+                          alt={line.x}
+                          onError={() =>
+                            setFailedHeaders((prev) => new Set(prev).add(line.s))
+                          }
+                        />
+                      </span>
                     </div>
                   );
                 }
@@ -440,12 +473,8 @@ export function QuranMushafDKPage({
             })}
           </div>
         )}
-      </div>
-      {hideMeta ? null : (
-        <p className="mushaf-page-meta mushaf-page-foot">
-          {(pageCurrent ?? 'صفحهٔ %n%').replace('%n%', toArabicIndic(page.n))}
-        </p>
-      )}
+        </div>
+      </MushafBookFrame>
       {showNav && onNavigate ? (
         <div className="mushaf-v2-nav" dir="rtl">
           <button

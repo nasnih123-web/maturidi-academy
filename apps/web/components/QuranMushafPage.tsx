@@ -41,6 +41,7 @@ import {
 import { BASMALA_QCF_TEXT } from '@/lib/quran-basmala';
 import { QuranMushafV2Page } from './QuranMushafV2Page';
 import { QuranMushafDKPage } from './QuranMushafDKPage';
+import { MushafBookFrame, type MushafSpreadSide } from './MushafBookFrame';
 import { loadDKPage, type DKPage } from '@/lib/quran-mushaf-dk';
 import { loadV4LayoutPage, loadV4QpcPageGlyphs } from '@/lib/quran-mushaf-v4';
 import { qcfV4Provider } from '@/lib/quran-mushaf-font';
@@ -102,18 +103,6 @@ function renderLineText(text: string) {
  * dot motif (gold stroke on a parchment disc so it sits cleanly on
  * the frame rule). One instance per corner, rotated by CSS.
  */
-function MushafCorner({ pos }: { pos: 'tl' | 'tr' | 'bl' | 'br' }) {
-  return (
-    <span className={`mushaf-corner mushaf-corner-${pos}`} aria-hidden="true">
-      <svg viewBox="0 0 40 40">
-        <circle cx="20" cy="20" r="19" />
-        <rect x="12" y="12" width="16" height="16" transform="rotate(45 20 20)" />
-        <circle cx="20" cy="20" r="4" />
-      </svg>
-    </span>
-  );
-}
-
 /** True when (surah, ayah) lies inside the print line's verse range. */
 function refInLine(surah: number, ayah: number, line: MushafExactLine): boolean {
   if (line.t !== 'text' || !line.v) return false;
@@ -165,6 +154,8 @@ export function QuranMushafPage({
   onPlayLine,
   hideText,
   pageRenderer,
+  spreadSide = 'single',
+  bookVariant = 'default',
   svgPage,
   onSelectAyah,
   svgFallbackNote,
@@ -211,6 +202,8 @@ export function QuranMushafPage({
       honours it — the exact-line / SVG fallback paths render the
       text as before. */
   hideText?: boolean;
+  spreadSide?: MushafSpreadSide;
+  bookVariant?: 'default' | 'hifz' | 'children';
   /**
    * Step 1b (Tarteel parity): 'digital-khatt' renders the page as
    * real Unicode text in the Digital Khatt variable font on the
@@ -424,6 +417,8 @@ export function QuranMushafPage({
           onNavigate={onNavigatePage}
           showNav={onNavigatePage !== undefined}
           hideMeta={hideMeta}
+          spreadSide={spreadSide}
+          bookVariant={bookVariant}
           fontProvider={qcfV4Provider}
         />
       );
@@ -473,6 +468,8 @@ export function QuranMushafPage({
           onNavigate={onNavigatePage}
           showNav={onNavigatePage !== undefined}
           hideMeta={hideMeta}
+          spreadSide={spreadSide}
+          bookVariant={bookVariant}
         />
       );
     }
@@ -518,6 +515,8 @@ export function QuranMushafPage({
         onNavigate={onNavigatePage}
         showNav={onNavigatePage !== undefined}
         hideMeta={hideMeta}
+        spreadSide={spreadSide}
+        bookVariant={bookVariant}
       />
     );
   }
@@ -531,20 +530,17 @@ export function QuranMushafPage({
         ? (resolveSurahName?.(svgAyahs[svgAyahs.length - 1].surah) ?? '')
         : ''
       : headerSurah;
-  // Header meta, Bayan-style: page · juz · hizb · (surah) — each
-  // part only when known. The footer repeats only the page number.
-  const meta = [
-    pageCurrent.replace('%n%', toArabicIndicDigits(pageNumber)),
-    juz !== null ? juzCurrent.replace('%n%', toArabicIndicDigits(juz)) : null,
-    hizb !== null ? hizbCurrent.replace('%n%', toArabicIndicDigits(hizb)) : null,
-    effectiveHeaderSurah ? headerSurahTemplate.replace('%s%', effectiveHeaderSurah) : null,
-  ]
-    .filter((x): x is string => x !== null)
-    .join(' · ');
-  const foot = pageCurrent.replace('%n%', toArabicIndicDigits(pageNumber));
   return (
     <div className={`mushaf-page ${scriptClass}`}>
-      {hideMeta ? null : <p className="mushaf-page-meta">{meta}</p>}
+      <MushafBookFrame
+        pageNumber={pageNumber}
+        surahTitle={effectiveHeaderSurah}
+        juz={juz}
+        hizb={hizb}
+        spreadSide={spreadSide}
+        variant={bookVariant}
+        showHeadFoot
+      >
       {svgPage === true && svgFailed ? (
         <p className="quran-svg-fallback-note" role="note">
           {nonHafsFallback ? svgUnavailableNote : svgFallbackNote}
@@ -561,10 +557,6 @@ export function QuranMushafPage({
         />
       ) : nonHafsFallback ? null : (
       <div className="mushaf-frame">
-        <MushafCorner pos="tl" />
-        <MushafCorner pos="tr" />
-        <MushafCorner pos="bl" />
-        <MushafCorner pos="br" />
         {exactLines ? (
           <div lang="ar" dir="rtl">
           {exactLines.map((line, i) => {
@@ -665,7 +657,7 @@ export function QuranMushafPage({
         )}
       </div>
       )}
-      {hideMeta ? null : <p className="mushaf-page-meta mushaf-page-foot">{foot}</p>}
+      </MushafBookFrame>
     </div>
   );
 }

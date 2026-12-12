@@ -48,6 +48,8 @@ import {
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 import type { V2Expansion, V2Page, MushafWordViews } from '@/lib/quran-mushaf-v2';
 import { BASMALA_QCF_TEXT } from '@/lib/quran-basmala';
+import { preloadMushafNeighbors } from '@/lib/quran-mushaf-decor';
+import { MushafBookFrame, type MushafSpreadSide } from './MushafBookFrame';
 import {
   getMushafFontProvider,
   useMushafFontReadyFor,
@@ -138,6 +140,8 @@ export function QuranMushafV2Page({
   onNavigate,
   showNav = true,
   hideMeta = false,
+  spreadSide = 'single',
+  bookVariant = 'default',
   fontProvider,
   navLabels,
   expansionFailedNote,
@@ -180,6 +184,8 @@ export function QuranMushafV2Page({
   onNavigate?: (pageNumber: number) => void;
   showNav?: boolean;
   hideMeta?: boolean;
+  spreadSide?: MushafSpreadSide;
+  bookVariant?: 'default' | 'hifz' | 'children';
   navLabels?: Partial<MushafV2NavLabels>;
   expansionFailedNote?: string;
   /** Step 2 (Tarteel parity): render this page with a different
@@ -352,6 +358,21 @@ export function QuranMushafV2Page({
     }
   };
 
+  const hasRub = useMemo(
+    () => expansion.lines.some((l) => l.kind === 'text' && l.words.some((w) => w.rubBefore)),
+    [expansion.lines],
+  );
+  const hasSajda = useMemo(
+    () => expansion.lines.some((l) => l.kind === 'text' && l.words.some((w) => w.sajdaAfter)),
+    [expansion.lines],
+  );
+
+  useEffect(() => {
+    preloadMushafNeighbors(page.n, expansion.glyph ? 'v4' : 'v2', {
+      spread: spreadSide !== 'single',
+    });
+  }, [page.n, expansion.glyph, spreadSide]);
+
   return (
     <div
       className={`mushaf-page mushaf-v2 mushaf-v2--w-${width}${expansion.glyph ? ' mushaf-v2--glyph' : ''}${hideText ? ' mushaf-v2--hide-text' : ''}`}
@@ -362,8 +383,18 @@ export function QuranMushafV2Page({
         } as CSSProperties
       }
     >
-      {hideMeta ? null : <p className="mushaf-page-meta">{meta}</p>}
-      <div className="mushaf-frame mushaf-v2-frame">
+      <MushafBookFrame
+        pageNumber={page.n}
+        surahTitle={headerSurah}
+        juz={page.juz}
+        hizb={page.hizb}
+        hasRub={hasRub}
+        hasSajda={hasSajda}
+        spreadSide={spreadSide}
+        variant={bookVariant}
+        showHeadFoot
+      >
+        <div className={`mushaf-frame mushaf-v2-frame${page.n <= 2 ? ' mushaf-v2-frame--opening' : ''}`}>
         {!expansion.ok ? (
           <p className="quran-svg-fallback-note" role="note">
             {expansionFailedNote ?? 'متن این صفحه بارگذاری نشد.'}
@@ -385,16 +416,27 @@ export function QuranMushafV2Page({
             {expansion.lines.map((line, li) => {
               if (line.kind === 'header') {
                 const padded = String(line.surah).padStart(3, '0');
-                if (line.surah !== 1 && !failedHeaders.has(line.surah)) {
+                if (line.surah === 1) {
                   return (
-                    <div key={li} className="mushaf-v2-surah-header">
-                      <img
-                        src={`/quran/surah-headers/surah-${padded}.svg`}
-                        alt={line.name}
-                        onError={() =>
-                          setFailedHeaders((prev) => new Set(prev).add(line.surah))
-                        }
-                      />
+                    <div key={li} className="mushaf-v2-surah-header mushaf-v2-surah-header--framed">
+                      <span className="mushaf-surah-frame">
+                        <span className="mushaf-surah-frame-name">سُورَةُ الْفَاتِحَةِ</span>
+                      </span>
+                    </div>
+                  );
+                }
+                if (!failedHeaders.has(line.surah)) {
+                  return (
+                    <div key={li} className="mushaf-v2-surah-header mushaf-v2-surah-header--framed">
+                      <span className="mushaf-surah-frame">
+                        <img
+                          src={`/quran/surah-headers/surah-${padded}.svg`}
+                          alt={line.name}
+                          onError={() =>
+                            setFailedHeaders((prev) => new Set(prev).add(line.surah))
+                          }
+                        />
+                      </span>
                     </div>
                   );
                 }
@@ -558,12 +600,8 @@ export function QuranMushafV2Page({
             })}
           </div>
         )}
-      </div>
-      {hideMeta ? null : (
-        <p className="mushaf-page-meta mushaf-page-foot">
-          {(pageCurrent ?? 'صفحهٔ %n%').replace('%n%', toArabicIndic(page.n))}
-        </p>
-      )}
+        </div>
+      </MushafBookFrame>
       {showNav && onNavigate ? (
         <div className="mushaf-v2-nav" dir="rtl">
           <button

@@ -4872,3 +4872,406 @@ button.mushaf-dk-word:focus-visible { outline: 2px solid #8a6d1b; outline-offset
   .quran-children-juzmap { grid-template-columns: repeat(10, 1fr); }
   .quran-children-tabbar { max-width: 720px; margin: 0 auto; border-inline: 1px solid #e8ddc9; border-radius: 22px 22px 0 0; }
 }
+
+/* ═══ Unified Uthmani Mushaf Book Frame & 3D Leaf Curl (عموم · حفاظ · کودکان) ═══ */
+.mushaf-book-shell {
+  position: relative;
+  background: linear-gradient(145deg, #fdfaf0 0%, #f8f0da 55%, #f3e8c8 100%);
+  color: #1f1911;
+  border-radius: 6px;
+  padding: 0.65rem;
+  border: 1px solid #cdb885;
+  box-shadow:
+    inset 0 0 28px rgba(138, 109, 27, 0.08),
+    3px 3px 0 -1px #f3ebd3,
+    4px 4px 0 -1px #c6af78,
+    6px 6px 0 -2px #ece1c2,
+    7px 7px 0 -2px #b69b5e,
+    0 12px 28px rgba(0, 0, 0, 0.22);
+}
+
+.mushaf-book-rim {
+  position: relative;
+  border: 1.5px solid #8f6f23;
+  outline: 1px solid rgba(143, 111, 35, 0.48);
+  outline-offset: 3px;
+  border-radius: 4px;
+  padding: 0.7rem 0.85rem 0.65rem;
+  background: linear-gradient(180deg, rgba(255, 252, 244, 0.7), rgba(249, 241, 217, 0.45));
+}
+
+/* Opening two pages (Al-Fatiha & opening of Al-Baqarah): illuminated Tazhib border */
+.mushaf-book-shell--illuminated {
+  background:
+    radial-gradient(circle at 0% 0%, rgba(196, 152, 46, 0.16), transparent 28%),
+    radial-gradient(circle at 100% 0%, rgba(196, 152, 46, 0.16), transparent 28%),
+    radial-gradient(circle at 0% 100%, rgba(196, 152, 46, 0.14), transparent 28%),
+    radial-gradient(circle at 100% 100%, rgba(196, 152, 46, 0.14), transparent 28%),
+    linear-gradient(145deg, #fefbf1 0%, #f9efd2 52%, #f3e4bc 100%);
+  border-color: #a8832b;
+}
+
+.mushaf-book-shell--illuminated .mushaf-book-rim {
+  border: 2px solid #96711d;
+  outline: 1.5px solid #1e4d46;
+  outline-offset: 4px;
+  box-shadow: inset 0 0 0 3px rgba(196, 152, 46, 0.22);
+  padding: 1rem 1.05rem 0.85rem;
+}
+
+.mushaf-book-shell--illuminated .mushaf-book-corner {
+  color: #1e4d46;
+  width: 2rem;
+  height: 2rem;
+}
+
+.mushaf-book-corner {
+  position: absolute;
+  width: 1.55rem;
+  height: 1.55rem;
+  color: #8f6f23;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.mushaf-book-corner svg { display: block; width: 100%; height: 100%; }
+.mushaf-book-corner--tl { top: -2px; inset-inline-end: -2px; }
+.mushaf-book-corner--tr { top: -2px; inset-inline-start: -2px; }
+.mushaf-book-corner--bl { bottom: -2px; inset-inline-end: -2px; }
+.mushaf-book-corner--br { bottom: -2px; inset-inline-start: -2px; }
+
+/* Because corners sit in physical RTL vs CSS logical properties cleanly: mirror transforms explicitly */
+[dir="rtl"] .mushaf-book-corner--tl,
+[dir="ltr"] .mushaf-book-corner--tr { transform: scaleX(-1); }
+[dir="rtl"] .mushaf-book-corner--bl,
+[dir="ltr"] .mushaf-book-corner--br { transform: scaleX(-1); }
+
+.mushaf-book-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.9rem 0.35rem;
+  margin-bottom: 0.45rem;
+  border-bottom: 1px solid rgba(143, 111, 35, 0.30);
+  font-family: "KFGQPC HAFS Uthmanic Script", "Amiri", "Noto Naskh Arabic", serif;
+  font-size: 0.92rem;
+  color: #5b4620;
+}
+
+.mushaf-book-head-ornament {
+  color: #8f6f23;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.mushaf-book-head-juz,
+.mushaf-book-head-surah {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mushaf-book-margin-marks {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.35rem;
+}
+
+.mushaf-book-margin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(143, 111, 35, 0.42);
+  background: rgba(252, 246, 228, 0.85);
+  color: #6b4e16;
+  font-family: "Amiri", "Noto Naskh Arabic", serif;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.mushaf-book-margin-pill--sajda {
+  border-color: rgba(14, 124, 102, 0.45);
+  color: #0e6150;
+}
+
+.mushaf-book-inner {
+  min-width: 0;
+}
+
+/* Inside MushafBookFrame, let the inner parchment/lines breathe naturally without double shadows */
+.mushaf-page:has(> .mushaf-book-shell) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+.mushaf-book-shell .mushaf-v2-frame,
+.mushaf-book-shell .mushaf-dk-frame,
+.mushaf-book-shell .mushaf-frame {
+  background: transparent;
+  border: 0;
+  outline: 0;
+  padding: 0.25cqw 0.65cqw;
+}
+
+.mushaf-book-shell .mushaf-v2-frame--opening .mushaf-v2-line {
+  font-size: calc(3.45cqw * var(--mushaf-v2-scale, 1));
+  line-height: 2.05;
+}
+
+.mushaf-book-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  margin-top: 0.55rem;
+  padding-top: 0.3rem;
+}
+
+.mushaf-book-foot-line {
+  flex: 1 1 0;
+  max-width: 4.5rem;
+  height: 1px;
+  background: linear-gradient(to left, transparent, rgba(143, 111, 35, 0.55), transparent);
+}
+
+.mushaf-book-foot-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.2rem;
+  height: 1.65rem;
+  padding: 0 0.65rem;
+  border-radius: 999px;
+  border: 1px solid #8f6f23;
+  background: linear-gradient(180deg, #fffdf5, #f4e7c3);
+  color: #3f2f12;
+  font-family: "Amiri", "Noto Naskh Arabic", serif;
+  font-size: 0.92rem;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(63, 47, 18, 0.14);
+}
+
+/* Framed Surah calligraphy bar (shared by General, Hifz, and Children for Surahs 1..114) */
+.mushaf-v2-surah-header--framed {
+  width: 100%;
+  margin: 0.35rem auto 0.55rem;
+}
+
+.mushaf-surah-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16320 / 2000;
+  margin: 0 auto;
+  box-sizing: border-box;
+  background: #fbf5e4 url("/quran/surah-headers/sura-border.svg") center / 100% 100% no-repeat;
+}
+
+.mushaf-surah-frame img {
+  display: block;
+  height: 88%;
+  width: auto;
+  max-width: 94%;
+}
+
+.mushaf-surah-frame-name {
+  font-family: "KFGQPC HAFS Uthmanic Script", "Noto Naskh Arabic", serif;
+  font-size: clamp(1rem, 3.8cqw, 1.55rem);
+  line-height: 1;
+  color: #1c1710;
+}
+
+/* Two-page open Mushaf spread with leather binding cover & spine crease */
+.page-flip-scene--spread {
+  width: 100%;
+  max-width: min(96vw, 1340px);
+  margin-inline: auto;
+}
+
+.mushaf-book-spread {
+  max-width: min(96vw, 1340px);
+  margin-inline: auto;
+  padding: 0.7rem;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #2d1e11 0%, #1d130a 50%, #2a1c10 100%);
+  border: 1.5px solid #9e7a2b;
+  box-shadow:
+    inset 0 0 0 1px rgba(212, 175, 55, 0.25),
+    0 24px 56px rgba(0, 0, 0, 0.55);
+}
+
+.mushaf-book-spread .quran-reading-spread {
+  gap: 2px;
+  align-items: stretch;
+}
+
+.mushaf-book-spread .quran-reading-spread > .mushaf-page {
+  max-width: none;
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.mushaf-book-spread .mushaf-page > .mushaf-book-shell {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  box-shadow: none;
+}
+
+.mushaf-book-spread .mushaf-page > .mushaf-book-shell > .mushaf-book-rim {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* Spine gutter shadows in RTL book spread (right = odd page, left = even page) */
+.mushaf-book-shell--side-right {
+  border-start-end-radius: 2px;
+  border-end-end-radius: 2px;
+  box-shadow:
+    inset 18px 0 26px -14px rgba(45, 28, 10, 0.34),
+    inset 0 0 22px rgba(138, 109, 27, 0.08),
+    -4px 0 0 -1px #ece0c2,
+    -5px 0 0 -1px #b69b5e;
+}
+
+.mushaf-book-shell--side-left {
+  border-start-start-radius: 2px;
+  border-end-start-radius: 2px;
+  box-shadow:
+    inset -18px 0 26px -14px rgba(45, 28, 10, 0.34),
+    inset 0 0 22px rgba(138, 109, 27, 0.08),
+    4px 0 0 -1px #ece0c2,
+    5px 0 0 -1px #b69b5e;
+}
+
+@media (max-width: 1279px) {
+  .mushaf-book-spread {
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+}
+
+/* Hifz Mushaf integration (keeps mobile vertical budget and line geometry intact) */
+.quran-hifz-study .mushaf-book-shell--hifz {
+  padding: 0.35rem;
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 20px rgba(138, 109, 27, 0.07),
+    0 6px 18px rgba(0, 0, 0, 0.10);
+}
+
+.quran-hifz-study .mushaf-book-shell--hifz > .mushaf-book-rim {
+  padding: 0.25rem 0.35rem;
+}
+
+.quran-hifz-study .mushaf-book-shell--hifz .hifz-line-page {
+  background: transparent;
+  border-top: 0;
+  border-bottom: 0;
+  padding-inline: 0.75rem;
+}
+
+.quran-hifz-study .hifz-nass-scroll .hifz-line-page {
+  background: linear-gradient(145deg, #fdfaf0 0%, #f8f0da 100%);
+  border: 1px solid #d4bf8d;
+  outline: 1px solid rgba(143, 111, 35, 0.38);
+  outline-offset: -6px;
+  margin-bottom: 0.85rem;
+  border-radius: 6px;
+}
+
+/* Children Mushaf integration */
+.quran-children-mushaf {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
+.quran-children-mushaf .mushaf-book-shell--children {
+  border-radius: 18px;
+  padding: 0.6rem;
+}
+
+.quran-children-mushaf .mushaf-book-shell--children > .mushaf-book-rim {
+  border-radius: 13px;
+}
+
+/* Enhanced 3D Page-Flip fold sheen + parchment reverse face */
+.page-flip-leaf {
+  box-shadow: 0 14px 34px rgba(28, 20, 8, 0.24);
+}
+
+.page-flip-face--front {
+  overflow: hidden;
+}
+
+.page-flip-fold-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: calc(0.18 + var(--page-flip-progress, 0) * 0.62);
+  background: linear-gradient(
+    to left,
+    rgba(255, 252, 240, 0.22) 0%,
+    rgba(0, 0, 0, 0) 24%,
+    rgba(0, 0, 0, 0.08) 78%,
+    rgba(42, 26, 8, 0.24) 100%
+  );
+}
+
+.page-flip-leaf[data-direction="ltr"] .page-flip-fold-sheen {
+  background: linear-gradient(
+    to right,
+    rgba(255, 252, 240, 0.22) 0%,
+    rgba(0, 0, 0, 0) 24%,
+    rgba(0, 0, 0, 0.08) 78%,
+    rgba(42, 26, 8, 0.24) 100%
+  );
+}
+
+.page-flip-face--back {
+  background: linear-gradient(
+    to left,
+    #e9d9b4 0%,
+    #f9f1db 14%,
+    #fbf5e4 50%,
+    #f3e7c7 88%,
+    #e2cfa3 100%
+  );
+  box-shadow:
+    inset 0 0 36px rgba(82, 58, 18, 0.14),
+    inset 0 0 0 10px rgba(143, 111, 35, 0.10);
+  border-radius: 6px;
+}
+
+.page-flip-back-watermark {
+  position: absolute;
+  inset: 1.5rem 1.4rem;
+  border: 1px solid rgba(143, 111, 35, 0.20);
+  border-radius: 4px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 1.9rem,
+    rgba(138, 109, 27, 0.055) 1.9rem,
+    rgba(138, 109, 27, 0.055) 2.05rem
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-flip-leaf { box-shadow: none; }
+}
