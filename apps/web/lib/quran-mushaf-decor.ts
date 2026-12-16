@@ -85,7 +85,7 @@ export function preloadMushafNeighbors(
 ): void {
   if (typeof window === 'undefined') return;
   const maxPage = opts?.maxPage ?? TOTAL_MADANI_PAGES;
-  const offsets = opts?.spread ? [-2, -1, 1, 2, 3] : [-1, 1];
+  const offsets = opts?.spread ? [-2, -1, 1, 2, 3, 4] : [-2, -1, 1, 2];
   const targets = offsets
     .map((d) => page + d)
     .filter((p) => p >= 1 && p <= maxPage);

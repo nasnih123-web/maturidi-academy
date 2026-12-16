@@ -93,7 +93,7 @@ export function AyahCard({
       {showTranslation && ayah.translation ? (
         <div className="ayah-translation">
           <span className="ayah-sub-label">{labels.translationLabel}</span>
-          <p>{ayah.translation}</p>
+          <p dir="auto">{ayah.translation}</p>
         </div>
       ) : null}
 

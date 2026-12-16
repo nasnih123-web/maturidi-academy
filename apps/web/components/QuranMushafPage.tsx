@@ -33,6 +33,9 @@ import {
   loadV2Index,
   loadV2Page,
   loadV2PageGlyphs,
+  peekV2Index,
+  peekV2Page,
+  peekV2PageGlyphs,
   type V2Expansion,
   type V2MushafIndex,
   type V2Page,
@@ -258,7 +261,9 @@ export function QuranMushafPage({
   // exact-line rendering, never a wrong page. Round 2 §8: only the
   // index (~3.7KB gzip) and this page's chunk (~0.7KB gzip) load —
   // not the whole 193KB file.
-  const [v2Index, setV2Index] = useState<V2MushafIndex | null | undefined>(undefined);
+  const [v2Index, setV2Index] = useState<V2MushafIndex | null | undefined>(() =>
+    mushaf === DEFAULT_SVG_MUSHAF ? peekV2Index() : undefined,
+  );
   const [v2SelectedWord, setV2SelectedWord] = useState<string | null>(null);
   useEffect(() => {
     if (mushaf !== DEFAULT_SVG_MUSHAF) return;
@@ -270,31 +275,31 @@ export function QuranMushafPage({
       cancelled = true;
     };
   }, [mushaf]);
-  // This page's layout chunk (round 2 §8). undefined = still loading,
-  // null = the chunk (and the full-data fallback) failed.
-  const [v2Page, setV2Page] = useState<V2Page | null | undefined>(undefined);
+  // Load V2 layout chunk + QUL glyph map together so page flips never
+  // flash an unloaded placeholder when preloaded.
+  const [v2Page, setV2Page] = useState<V2Page | null | undefined>(() =>
+    mushaf === DEFAULT_SVG_MUSHAF ? peekV2Page(pageNumber) : undefined,
+  );
+  const [v2Glyphs, setV2Glyphs] = useState<V2PageGlyphs | null | undefined>(() =>
+    mushaf === DEFAULT_SVG_MUSHAF ? peekV2PageGlyphs(pageNumber) : undefined,
+  );
   useEffect(() => {
     if (mushaf !== DEFAULT_SVG_MUSHAF) return;
+    const cachedP = peekV2Page(pageNumber);
+    const cachedG = peekV2PageGlyphs(pageNumber);
+    if (cachedP && cachedG) {
+      setV2Page(cachedP);
+      setV2Glyphs(cachedG);
+      return;
+    }
     let cancelled = false;
-    loadV2Page(pageNumber).then((page) => {
-      if (!cancelled) setV2Page(page);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [mushaf, pageNumber]);
-  // Phase-1 hifz fix: this page's glyph map (QUL id → glyph
-  // string). Loads alongside the V2 data; null (file missing, fetch
-  // failed) keeps the Tanzil-text expansion — the honest fallback.
-  // While the new page's map loads, the old one is cleared so a
-  // stale page's map can never render under the new page.
-  const [v2Glyphs, setV2Glyphs] = useState<V2PageGlyphs | null | undefined>(undefined);
-  useEffect(() => {
-    if (mushaf !== DEFAULT_SVG_MUSHAF) return;
-    let cancelled = false;
-    loadV2PageGlyphs(pageNumber).then((glyphs) => {
-      if (!cancelled) setV2Glyphs(glyphs);
-    });
+    Promise.all([loadV2Page(pageNumber), loadV2PageGlyphs(pageNumber)]).then(
+      ([page, glyphs]) => {
+        if (cancelled) return;
+        setV2Page(page);
+        setV2Glyphs(glyphs);
+      },
+    );
     return () => {
       cancelled = true;
     };
@@ -307,12 +312,13 @@ export function QuranMushafPage({
   useEffect(() => {
     if (pageRenderer !== 'qpc-v4' || mushaf !== DEFAULT_SVG_MUSHAF) return;
     let cancelled = false;
-    loadV4LayoutPage(pageNumber).then((pg) => {
-      if (!cancelled) setV4Page(pg);
-    });
-    loadV4QpcPageGlyphs(pageNumber).then((g) => {
-      if (!cancelled) setV4Glyphs(g);
-    });
+    Promise.all([loadV4LayoutPage(pageNumber), loadV4QpcPageGlyphs(pageNumber)]).then(
+      ([pg, g]) => {
+        if (cancelled) return;
+        setV4Page(pg);
+        setV4Glyphs(g);
+      },
+    );
     return () => {
       cancelled = true;
     };
@@ -340,13 +346,8 @@ export function QuranMushafPage({
     setSvgFailed(false);
     setSvgAyahs(null);
     setV2SelectedWord(null);
-    setV2Glyphs(undefined);
-    setV2Page(undefined);
-    setDkPage(undefined);
-    setV4Page(undefined);
-    setV4Glyphs(undefined);
   }, [pageNumber, svgPage, mushaf, pageRenderer]);
-  const showSvg = svgPage === true && !svgFailed;
+  const showSvg = svgPage === true && !svgFailed && mushaf !== DEFAULT_SVG_MUSHAF;
   const nonHafsFallback = svgPage === true && svgFailed && mushaf !== DEFAULT_SVG_MUSHAF;
   // Word tokens for the V2 expansion, from this page's own ayah
   // groups. The reader's display groups are NOT raw Tanzil tokens:
@@ -381,9 +382,9 @@ export function QuranMushafPage({
     return tokens;
   }, [groups, bismillah]);
   const v2Expansion: V2Expansion | null = useMemo(() => {
-    if (mushaf !== DEFAULT_SVG_MUSHAF || !v2Index || !v2Page || showSvg) return null;
+    if (mushaf !== DEFAULT_SVG_MUSHAF || !v2Index || !v2Page) return null;
     return expandV2Page(v2Index, v2Page, v2Tokens, v2Glyphs ?? undefined);
-  }, [mushaf, v2Index, v2Page, showSvg, pageNumber, v2Tokens, v2Glyphs]);
+  }, [mushaf, v2Index, v2Page, pageNumber, v2Tokens, v2Glyphs]);
   // Step 2: the QPC V4 (1441) expansion — the print's own layout
   // (loadV4LayoutPage) through the same strict pipeline, with the
   // V4 glyph maps re-keyed by QUL id. Fail-closed like V2: a

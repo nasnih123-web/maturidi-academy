@@ -35,11 +35,27 @@ describe('Unified Uthmani Mushaf & book PageFlip integration (Public, Hifz, Chil
     assert.match(reader, /spreadSide="left"/);
   });
 
-  it('Hifz study wraps Mushaf view in MushafBookFrame and preloads V4 neighbors', () => {
+  it('Hifz study wraps Mushaf view in MushafBookFrame, preloads V4 neighbors, and reveals translation cleanly', () => {
     const study = readWebFile('components/QuranHifzStudy.tsx');
     assert.match(study, /<MushafBookFrame/);
     assert.match(study, /preloadMushafNeighbors\(activePageIndex \+ 1, 'v4'\)/);
     assert.match(study, /variant="hifz"/);
+    assert.match(study, /data-hifz-opening=/);
+    assert.match(study, /hifz-tr-reveal-btn/);
+    assert.match(study, /if \(m === 'translation'\) setEyeHidden\(false\)/);
+  });
+
+  it('PageFlip applies paper-bend transform, 330ms timing, and synchronous V2 cache peek', () => {
+    const flip = readWebFile('components/PageFlip.tsx');
+    const mushafPage = readWebFile('components/QuranMushafPage.tsx');
+    const css = readWebFile('app/[locale]/globals.css');
+    assert.match(flip, /FLIP_DURATION_MS = 330/);
+    assert.match(flip, /page-flip-leaf-body/);
+    assert.match(flip, /page-flip-curl-crest/);
+    assert.match(mushafPage, /peekV2Page\(pageNumber\)/);
+    assert.match(mushafPage, /mushaf !== DEFAULT_SVG_MUSHAF/);
+    assert.match(css, /@keyframes mushaf-leaf-bend-rtl/);
+    assert.match(css, /max-height: 52px;/);
   });
 
   it('Children section uses PageFlip with useBookPageFlip and children book frame', () => {

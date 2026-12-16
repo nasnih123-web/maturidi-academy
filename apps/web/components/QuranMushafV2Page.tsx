@@ -214,6 +214,7 @@ export function QuranMushafV2Page({
   const [width, setWidth] = useState<'narrow' | 'standard' | 'wide'>('standard');
   const [jumpValue, setJumpValue] = useState('');
   const [failedHeaders, setFailedHeaders] = useState<ReadonlySet<number>>(new Set());
+  const [basmalaSvgFailed, setBasmalaSvgFailed] = useState(false);
 
   // ── Tarteel-parity step 1a (agent-2 PR): Mihrab-style per-line
   // space solving. The documented defect (globals.css, above
@@ -246,7 +247,7 @@ export function QuranMushafV2Page({
     const root = linesRef.current;
     if (!root) return;
     let cancelled = false;
-    const MAX_ADDED_SPACE_EM = 0.45;
+    const MAX_ADDED_SPACE_EM = 0.85;
     const solve = () => {
       if (cancelled) return;
       const els = root.querySelectorAll<HTMLElement>('[data-v2-textline]');
@@ -258,7 +259,7 @@ export function QuranMushafV2Page({
         fontPx: number;
         centered: boolean;
       }[] = [];
-      let measure = 0;
+      let maxNatural = 0;
       els.forEach((el) => {
         const li = Number(el.dataset.v2Textline);
         const line = expansion.lines[li];
@@ -274,8 +275,9 @@ export function QuranMushafV2Page({
           fontPx: parseFloat(getComputedStyle(el).fontSize) || 0,
           centered: line.centered,
         });
-        if (natural > measure) measure = natural;
+        if (natural > maxNatural) maxNatural = natural;
       });
+      const measure = Math.max(root.clientWidth, maxNatural);
       if (!measure) return;
       const next = new Map<number, number | 'center'>();
       for (const it of items) {
@@ -447,11 +449,6 @@ export function QuranMushafV2Page({
                 );
               }
               if (line.kind === 'basmala') {
-                // Step 1a: the Basmala renders as the fixed Uthmani
-                // constant in the dedicated QCF BSML calligraphy
-                // font (see lib/quran-basmala.ts) — no longer the
-                // locale string in a text font. The `bismillah`
-                // prop stays as the accessible name.
                 return (
                   <p
                     key={li}
@@ -460,7 +457,16 @@ export function QuranMushafV2Page({
                     dir="rtl"
                     aria-label={bismillah}
                   >
-                    {BASMALA_QCF_TEXT}
+                    {!basmalaSvgFailed ? (
+                      <img
+                        className="mushaf-bismillah-svg"
+                        src="/quran/surah-headers/basmalah.svg"
+                        alt={bismillah}
+                        onError={() => setBasmalaSvgFailed(true)}
+                      />
+                    ) : (
+                      BASMALA_QCF_TEXT
+                    )}
                   </p>
                 );
               }

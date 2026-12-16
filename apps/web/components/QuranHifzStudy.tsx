@@ -1364,17 +1364,33 @@ export function QuranHifzStudy({
   // fetch leaves the mode showing the editions that did load plus
   // the honest unavailable note — never a broken page.
   const activeTranslationEditions = useMemo(() => {
-    const list = (translationEditions ?? []).filter(Boolean);
-    if (list.length > 0) return list;
-    return defaultTranslation ? [defaultTranslation] : [];
-  }, [translationEditions, defaultTranslation]);
+    const merged = [...(translationEditions ?? []).filter(Boolean)];
+    if (defaultTranslation && !merged.includes(defaultTranslation)) {
+      merged.unshift(defaultTranslation);
+    }
+    if (merged.length > 0) return merged;
+    return [
+      locale === 'ar'
+        ? 'ar.muyassar'
+        : locale === 'en'
+          ? 'en.sahih'
+          : 'fa.makarem',
+    ];
+  }, [translationEditions, defaultTranslation, locale]);
+  const translationsByKeyRef = useRef(translationsByKey);
+  useEffect(() => {
+    translationsByKeyRef.current = translationsByKey;
+  });
   useEffect(() => {
     if (displayMode !== 'translation') return;
     if (activeTranslationEditions.length === 0) return;
     const missing = activeTranslationEditions.filter(
-      (ed) => translationsByKey[`${surah}:${ed}`] === undefined,
+      (ed) => translationsByKeyRef.current[`${surah}:${ed}`] === undefined,
     );
-    if (missing.length === 0) return;
+    if (missing.length === 0) {
+      setTrLoading(false);
+      return;
+    }
     let cancelled = false;
     setTrLoading(true);
     setTrFailed(false);
@@ -1400,7 +1416,7 @@ export function QuranHifzStudy({
     return () => {
       cancelled = true;
     };
-  }, [displayMode, surah, activeTranslationEditions, translationsByKey]);
+  }, [displayMode, surah, activeTranslationEditions]);
 
   // Pending «« cross-surah advance (whole Quran): after the
   // button navigates to the next surah's first ayah, the words of
@@ -3490,7 +3506,7 @@ if (eyeHidden && !revealedWords.has(eyeKey)) {
   const scheduleFlipFinish = useCallback(
     (id: number) => {
       if (flipTimeoutRef.current !== null) clearTimeout(flipTimeoutRef.current);
-      flipTimeoutRef.current = setTimeout(() => finishFlip(id), FLIP_DURATION_MS + 200);
+      flipTimeoutRef.current = setTimeout(() => finishFlip(id), FLIP_DURATION_MS + 140);
     },
     [finishFlip],
   );
@@ -3706,6 +3722,7 @@ if (eyeHidden && !revealedWords.has(eyeKey)) {
           ? 'hifz-line-page hifz-line-page--fatiha'
           : 'hifz-line-page'
       }
+      data-hifz-opening={pIdx === 0 || pIdx === 1 ? 'true' : undefined}
       aria-label={labels.title}
     >
       {/* Wave 2 (2026-11-09): the caption ("surah · page N") is
@@ -4260,6 +4277,17 @@ if (eyeHidden && !revealedWords.has(eyeKey)) {
           V2 page. */}
       {textsReady && ayahCount > 0 && displayMode === 'translation' && (
         <div className="hifz-translation" aria-label={labels.displayTranslation}>
+          {eyeApplies && eyeHidden && (
+            <div className="hifz-tr-reveal-bar">
+              <button
+                type="button"
+                className="hifz-tr-reveal-btn"
+                onClick={() => setEyeHidden(false)}
+              >
+                {labels.showScript}
+              </button>
+            </div>
+          )}
           {trLoading && <p className="hifz-line-loading">{labels.translationLoading}</p>}
           {activeTranslationEditions.length === 0 ? (
             <p className="hifz-line-loading">{labels.translationUnavailable}</p>
@@ -4672,7 +4700,10 @@ if (eyeHidden && !revealedWords.has(eyeKey)) {
         open={displaySheetOpen}
         mode={displayMode}
         labels={labels}
-        onSelect={(m) => setDisplayModePersist(m)}
+        onSelect={(m) => {
+          setDisplayModePersist(m);
+          if (m === 'translation') setEyeHidden(false);
+        }}
         onClose={() => setDisplaySheetOpen(false)}
       />
 

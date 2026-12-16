@@ -658,7 +658,7 @@ function useReaderPageFlip(opts: {
   const scheduleFlipFinish = useCallback(
     (id: number) => {
       if (flipTimeoutRef.current !== null) clearTimeout(flipTimeoutRef.current);
-      flipTimeoutRef.current = setTimeout(() => finishFlip(id), FLIP_DURATION_MS + 200);
+      flipTimeoutRef.current = setTimeout(() => finishFlip(id), FLIP_DURATION_MS + 140);
     },
     [finishFlip],
   );
@@ -1885,6 +1885,7 @@ function QuranUmumReader({
   const [readingSurahs, setReadingSurahs] = useState<RangeSurahData[] | null>(null);
   const [readingLoading, setReadingLoading] = useState(false);
   const [readingError, setReadingError] = useState(false);
+  const readingSurahCacheRef = useRef<Map<number, RangeSurahData>>(new Map());
   useEffect(() => {
     if (!readingOpen || !readingSpan) {
       setReadingSurahs(null);
@@ -1893,16 +1894,28 @@ function QuranUmumReader({
       return;
     }
     let cancelled = false;
-    setReadingLoading(true);
+    const cache = readingSurahCacheRef.current;
+    cache.set(surah.number, { surah, ayahs });
+    const cachedAll = readingSpan.surahs.every((n) => cache.has(n));
+    if (cachedAll) {
+      setReadingSurahs(readingSpan.surahs.map((n) => cache.get(n)!));
+      setReadingError(false);
+      setReadingLoading(false);
+      return;
+    }
+    if (!readingSurahs) setReadingLoading(true);
     setReadingError(false);
     const jobs = readingSpan.surahs.map(async (n): Promise<RangeSurahData> => {
-      if (n === surah.number) return { surah, ayahs };
+      const hit = cache.get(n);
+      if (hit) return hit;
       const view = await fetchSurahClient(n, {
         translation: settings.defaultTranslation,
         tafsir: settings.defaultTafsir,
         reciter: reciterId,
       });
-      return { surah: view.surah, ayahs: view.ayahs };
+      const entry = { surah: view.surah, ayahs: view.ayahs };
+      cache.set(n, entry);
+      return entry;
     });
     Promise.all(jobs)
       .then((rows) => {
@@ -1954,7 +1967,7 @@ function QuranUmumReader({
   const [panelOpen, setPanelOpen] = useState(false);
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(min-width: 1280px)');
+    const mq = window.matchMedia('(min-width: 960px)');
     const apply = () => setSpreadWide(mq.matches);
     apply();
     mq.addEventListener?.('change', apply);
@@ -1985,14 +1998,19 @@ function QuranUmumReader({
       return;
     }
     let cancelled = false;
+    const cache = readingSurahCacheRef.current;
     const jobs = facingSpan.surahs.map(async (n): Promise<RangeSurahData> => {
       if (n === surah.number) return { surah, ayahs };
+      const hit = cache.get(n);
+      if (hit) return hit;
       const view = await fetchSurahClient(n, {
         translation: settings.defaultTranslation,
         tafsir: settings.defaultTafsir,
         reciter: reciterId,
       });
-      return { surah: view.surah, ayahs: view.ayahs };
+      const entry = { surah: view.surah, ayahs: view.ayahs };
+      cache.set(n, entry);
+      return entry;
     });
     Promise.all(jobs)
       .then((rows) => {
@@ -2525,7 +2543,7 @@ function QuranUmumReader({
       exactLines,
       juz: mushafKey !== DEFAULT_SVG_MUSHAF ? null : pageMeta.juz,
       hizb: mushafKey !== DEFAULT_SVG_MUSHAF ? null : pageHizb,
-      headerSurah: groups[groups.length - 1].surahNameAr,
+      headerSurah: groups[groups.length - 1]?.surahNameAr ?? '',
       highlightKey:
         viewMode === 'ayah' && focusedAyah
           ? `${surah.number}:${focusedAyah.standardNumber}`
@@ -3729,7 +3747,7 @@ function QuranUmumReader({
                 hizb={mushafKey !== DEFAULT_SVG_MUSHAF ? null : pageHizb}
                 headerSurah={(displayPageGroups ?? rangeGroups)[
                   (displayPageGroups ?? rangeGroups).length - 1
-                ].surahNameAr}
+                ]?.surahNameAr ?? ''}
                 headerSurahTemplate={labels.mushafHeaderSurah}
                 pageCurrent={labels.pageCurrent}
                 juzCurrent={labels.juzCurrent}
@@ -4105,7 +4123,7 @@ function QuranUmumReader({
                   pageNumber={displayPage}
                   juz={pageMeta.juz}
                   hizb={pageHizb}
-                  headerSurah={displayPageGroups[displayPageGroups.length - 1].surahNameAr}
+                  headerSurah={displayPageGroups[displayPageGroups.length - 1]?.surahNameAr ?? ''}
                   headerSurahTemplate={labels.mushafHeaderSurah}
                   pageCurrent={labels.pageCurrent}
                   juzCurrent={labels.juzCurrent}
@@ -4153,7 +4171,7 @@ function QuranUmumReader({
                       {hasTr ? (
                         <div className="ayah-translation">
                           <span className="ayah-sub-label">{labels.translationLabel}</span>
-                          <p>{focusedAyah.ayah.translation}</p>
+                          <p dir="auto">{focusedAyah.ayah.translation}</p>
                         </div>
                       ) : null}
                       {hasTf ? (
@@ -4419,6 +4437,7 @@ function QuranUmumReader({
                               <p
                                 key={`${g.surahNumber}:${d.standardNumber}`}
                                 className="quran-reading-panel-ayah"
+                                dir="auto"
                               >
                                 <span className="quran-reading-panel-ref">
                                   {g.surahNumber}:{d.standardNumber}{' '}

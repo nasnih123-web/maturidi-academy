@@ -25,7 +25,7 @@ import type { ReactNode } from 'react';
 export type PageFlipDirection = 'ltr' | 'rtl';
 
 /** Button-flip duration: a real page turn, unhurried but not slow. */
-export const FLIP_DURATION_MS = 550;
+export const FLIP_DURATION_MS = 330;
 
 /** Drag progress past this commits the turn on release. */
 export const FLIP_DRAG_COMMIT = 0.3;
@@ -80,15 +80,20 @@ export function PageFlip({
 }: PageFlipProps) {
   const clamped = Math.max(0, Math.min(1, progress));
   const angle = direction === 'ltr' ? clamped * 180 : -clamped * 180;
-  // The spine shadow on the incoming page: strongest mid-turn, gone at both ends.
-  const shadeOpacity = Math.sin(clamped * Math.PI) * 0.35;
+  const bend = Math.sin(clamped * Math.PI);
+  const skewDeg = (direction === 'rtl' ? -1 : 1) * bend * 4.2;
+  const shadeOpacity = Math.sin(clamped * Math.PI) * 0.45;
+  const animatedCommit = animated && clamped >= 0.99;
   return (
     <div
-      className={`page-flip-scene${className ? ` ${className}` : ''}`}
+      className={`page-flip-scene${animatedCommit ? ' page-flip-scene--turning' : ''}${className ? ` ${className}` : ''}`}
+      data-direction={direction}
       style={
         {
           '--page-flip-paper': paper,
-          '--page-flip-progress': String(Math.max(0, Math.min(1, progress))),
+          '--page-flip-progress': String(clamped),
+          '--page-flip-bend': bend.toFixed(4),
+          '--page-flip-duration': `${durationMs}ms`,
         } as React.CSSProperties
       }
     >
@@ -96,7 +101,7 @@ export function PageFlip({
       <div
         className="page-flip-shade"
         data-direction={direction}
-        style={{ opacity: shadeOpacity }}
+        style={animatedCommit ? undefined : { opacity: shadeOpacity }}
         aria-hidden="true"
       />
       <div
@@ -108,12 +113,24 @@ export function PageFlip({
         }}
         onTransitionEnd={onTransitionEnd}
       >
-        <div className="page-flip-face page-flip-face--front">
-          {from}
-          <span className="page-flip-fold-sheen" aria-hidden="true" />
-        </div>
-        <div className="page-flip-face page-flip-face--back" aria-hidden="true">
-          <span className="page-flip-back-watermark" />
+        <div
+          className="page-flip-leaf-body"
+          style={
+            animatedCommit
+              ? undefined
+              : {
+                  transform: `skewY(${skewDeg.toFixed(2)}deg) translateZ(${(bend * 18).toFixed(1)}px) scaleX(${(1 - bend * 0.045).toFixed(4)})`,
+                }
+          }
+        >
+          <div className="page-flip-face page-flip-face--front">
+            {from}
+            <span className="page-flip-fold-sheen" aria-hidden="true" />
+            <span className="page-flip-curl-crest" aria-hidden="true" />
+          </div>
+          <div className="page-flip-face page-flip-face--back" aria-hidden="true">
+            <span className="page-flip-back-watermark" />
+          </div>
         </div>
       </div>
     </div>
